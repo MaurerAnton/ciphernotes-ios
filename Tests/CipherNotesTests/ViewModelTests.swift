@@ -109,7 +109,8 @@ final class ViewModelTests: XCTestCase {
         XCTAssertTrue(editor.uiState.hasBiometric)
         XCTAssertTrue(crypto.hasBiometricPassword(noteId: created.id))
 
-        let stored = try XCTUnwrap(await repo.getNoteById(created.id))
+        let storedOptional = try await repo.getNoteById(created.id)
+        let stored = try XCTUnwrap(storedOptional)
         XCTAssertTrue(stored.encrypted)
         XCTAssertEqual(stored.content, "")
         XCTAssertNotNil(stored.ciphertext)
@@ -142,7 +143,8 @@ final class ViewModelTests: XCTestCase {
 
         // Delete removes note and biometric password
         await editor3.delete()
-        XCTAssertNil(try await repo.getNoteById(created.id))
+        let deletedNote = try await repo.getNoteById(created.id)
+        XCTAssertNil(deletedNote)
         XCTAssertFalse(crypto.hasBiometricPassword(noteId: created.id))
     }
 
@@ -161,13 +163,15 @@ final class ViewModelTests: XCTestCase {
         editor.updateTodoItem(id: firstId, done: true)
         await editor.save()
 
-        let stored = try XCTUnwrap(await repo.getNoteById(created.id))
+        let storedOptional = try await repo.getNoteById(created.id)
+        let stored = try XCTUnwrap(storedOptional)
         XCTAssertEqual(stored.items.count, 2)
         XCTAssertTrue(stored.items[0].done)
 
         // Encrypt checklist
         await editor.performEncrypt(password: "todo-pass", enableBiometric: false)
-        let storedEncrypted = try XCTUnwrap(await repo.getNoteById(created.id))
+        let storedEncryptedOptional = try await repo.getNoteById(created.id)
+        let storedEncrypted = try XCTUnwrap(storedEncryptedOptional)
         XCTAssertTrue(storedEncrypted.encrypted)
         XCTAssertEqual(storedEncrypted.itemsJson, "[]")
 
@@ -209,7 +213,8 @@ final class ViewModelTests: XCTestCase {
 
         // Wipe everything, then import with correct password
         await settings.nuclearWipe()
-        XCTAssertTrue(try await repo.getAllNotes().isEmpty)
+        let afterWipe = try await repo.getAllNotes()
+        XCTAssertTrue(afterWipe.isEmpty)
 
         let imported = await settings.importBackup(data: data, password: "backup-pw")
         XCTAssertEqual(imported, .success(1))
